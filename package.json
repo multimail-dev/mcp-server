@@ -14,6 +14,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "test": "tsc && node --test test/",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "prepublishOnly": "tsc"
@@ -27,7 +28,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=24.7.0"
   },
   "author": {
     "name": "MultiMail",
@@ -48,7 +49,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^24.0.0",
     "tsx": "^4.19.0",
     "typescript": "^6.0.3"
   }
