@@ -74,7 +74,14 @@ The practical middle ground: routine correspondence with known contacts goes imm
 
 ## Cryptographic identity
 
-Every outbound email carries a signed `X-MultiMail-Identity` header (ECDSA P-256). The payload includes operator name, oversight mode, capabilities, and verification status. Recipients verify against the public key at `GET /.well-known/multimail-signing-key`.
+Every outbound email is dual-signed over the same claim payload. The payload includes operator name, oversight mode, capabilities, and verification status.
+
+| Header | Algorithm | Key status |
+|---|---|---|
+| `X-MultiMail-Identity-V2: v=2; a=ML-DSA-65; k=<kid>; p=<payload>; s=<sig>` | ML-DSA-65 (FIPS 204, post-quantum) | `active` |
+| `X-MultiMail-Identity: <payload>.<sig>` | ECDSA P-256 / SHA-256 | `transitional` |
+
+Both public keys are published at `GET /.well-known/multimail-signing-key`. The `keys[]` array lists each key with its `key_id`, `algorithm`, `header`, and `status`, and `preferred_version` is `2`. The top-level fields still describe the P-256 key, so existing v1 verifiers keep working. The V2 `s=` value is about 4.4k base64url characters and may be folded by MTAs; strip whitespace before decoding. A PQ-aware verifier should require the V2 header and reject a message that carries only the v1 signature, since the shared payload names `pq_alg: "ML-DSA-65"`.
 
 A separate `X-MultiMail-Reputation` header links to privacy-preserving reputation data: bounce rates, complaint rates, account age. No raw addresses exposed.
 
@@ -107,7 +114,7 @@ Every outbound email is scanned before delivery. Emails enter `pending_scan` sta
 - Email bodies are **markdown** in, formatted HTML out. Inbound HTML arrives as clean markdown (15x fewer tokens than raw MIME).
 - Threading is automatic. Reply to an email and headers are set correctly.
 - Sends return `pending_scan` while scanned. Gated mailboxes then transition to `pending_send_approval` for human review. Do not retry.
-- Every outbound email carries a cryptographically signed [`X-MultiMail-Identity`](https://multimail.dev/#identity) header.
+- Every outbound email carries a cryptographically signed [identity claim](https://multimail.dev/#identity): `X-MultiMail-Identity-V2` (ML-DSA-65) plus the transitional `X-MultiMail-Identity` (ECDSA P-256).
 - Reputation data via `X-MultiMail-Reputation` header: bounce rates, complaint rates, account age. Privacy-preserving, updated daily.
 
 ## Tools (50)

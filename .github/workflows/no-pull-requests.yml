@@ -14,8 +14,11 @@ jobs:
     # Only redirect EXTERNAL contributors (fork PRs). Same-repo branches can only be
     # pushed by the org, and the release flow REQUIRES a PR (main is branch-protected,
     # rebase-merge only) — an unconditional close deadlocks releases (v0.13.0, GHST-631).
-    if: github.event.pull_request.head.repo.fork == true
-    runs-on: ubuntu-latest
+    # Maintainers (OWNER / MEMBER / COLLABORATOR) are exempt even when opening from a fork.
+    if: >-
+      ${{ github.event.pull_request.head.repo.fork == true &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Redirect contributor to issues
         env:
