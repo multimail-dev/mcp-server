@@ -4,6 +4,14 @@ All notable changes to `@multimail/mcp-server` will be documented in this file.
 
 ## Unreleased
 
+### Changed — ML-DSA-65 and P-384 `did:key` onboarding is live
+
+`request_did_challenge` and `create_account` now document all three `did:key` suites the account API accepts: Ed25519 (64-byte signature), NIST P-384 (ECDSA with SHA-384, 96-byte `r||s`, not DER) and ML-DSA-65 (3309-byte signature, empty context). The "pending API gate activation" caveat is gone. `agent_did` is capped at 2678 characters and `did_signature` at 4412, matching the API's OpenAPI limits.
+
+### Added — npm Trusted Publishing release workflow
+
+`.github/workflows/release.yml` publishes to npm on `v*` tags via GitHub OIDC with a SLSA provenance attestation, replacing manual publishing. The tag must match `package.json`'s version.
+
 ### Changed — post-quantum TLS for every API call (breaking: Node >=24.7.0)
 
 Every outbound request now goes through one transport (`src/tls.ts`) that requires TLS 1.3 and offers only the hybrid `X25519MLKEM768` key exchange. Servers that cannot negotiate it (TLS 1.2, or classical-only X25519 / P-256 / P-384) fail the handshake. `api.multimail.dev` negotiates `X25519MLKEM768` today. `MULTIMAIL_API_URL` and `create_webhook` URLs must be `https://`; plain `http://` is accepted only for `localhost`, `127.0.0.1` and `[::1]`. A non-loopback `http://` API URL stops the server at startup. Redirects are no longer followed, so the API key is never forwarded to another origin. `engines.node` rises from `>=22.0.0` to `>=24.7.0`: Node ships OpenSSL 3.5, which provides ML-KEM, from 24.5. The stale `package-lock.json` (still pinned to v0.1.0 of this package) is replaced by `bun.lock`, which matches `.gitignore`'s "use bun" convention.

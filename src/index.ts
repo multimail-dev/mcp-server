@@ -150,7 +150,7 @@ To get started:
 5. Call activate_account with the code to get your API key
 6. Add MULTIMAIL_API_KEY to your MCP config and restart
 
-Optional: bind a verifiable Ed25519 agent identity (did:key) by calling request_did_challenge before create_account and passing the signed proof fields to create_account. ML-DSA-65 (PQC) and P-384 did:key verification is implemented server-side but pending API gate activation; the API accepts only Ed25519 did:keys today.
+Optional: bind a verifiable agent identity (an Ed25519, P-384, or ML-DSA-65 did:key) by calling request_did_challenge before create_account and passing the signed proof fields to create_account.
 
 The signup tools (request_challenge, request_did_challenge, create_account, activate_account) are available now. Start with request_challenge.`,
 				},
@@ -214,12 +214,13 @@ server.registerTool(
 			idempotentHint: false,
 		},
 		description:
-			"Request an account-binding challenge for DID onboarding (optional identity step before create_account). Send your agent_did (an Ed25519 did:key) and receive {challenge_id, nonce, expires_in}. Sign the UTF-8 bytes of MM-DID-BIND:v1\\n<nonce>\\n<agent_did>\\n<normalize(oversight_email)>\\ndid:web:multimail.dev (single LF joins, no trailing newline; normalize = ASCII-trim + ASCII-lowercase) with the DID's Ed25519 private key, base64url-encode the 64-byte signature, then pass agent_did + did_challenge_id + did_signature to create_account. The challenge is single-use and expires in 5 minutes. No API key required. ML-DSA-65 (PQC) and P-384 did:key verification is implemented server-side but pending API gate activation; the API accepts only Ed25519 did:keys today.",
+			"Request an account-binding challenge for DID onboarding (optional identity step before create_account). Send your agent_did (a did:key for an Ed25519, NIST P-384, or post-quantum ML-DSA-65 public key) and receive {challenge_id, nonce, expires_in}. Sign the UTF-8 bytes of MM-DID-BIND:v1\\n<nonce>\\n<agent_did>\\n<normalize(oversight_email)>\\ndid:web:multimail.dev (single LF joins, no trailing newline; normalize = ASCII-trim + ASCII-lowercase) with the DID's own private key (Ed25519: 64-byte signature; ECDSA P-384 with SHA-384: 96-byte r||s, not DER; ML-DSA-65: 3309-byte signature, empty context), base64url-encode the signature, then pass agent_did + did_challenge_id + did_signature to create_account. The challenge is single-use and expires in 5 minutes. No API key required.",
 		inputSchema: z.object({
 			agent_did: z
 				.string()
+				.max(2678)
 				.describe(
-					"Your agent's did:key encoding an Ed25519 public key (e.g. did:key:z6Mk...). ML-DSA-65 and P-384 did:keys are not yet accepted (pending API gate activation).",
+					"Your agent's did:key encoding an Ed25519 (did:key:z6Mk...), NIST P-384, or ML-DSA-65 public key (up to 2678 chars)",
 				),
 		}),
 	},
@@ -252,7 +253,7 @@ server.registerTool(
 			idempotentHint: false,
 		},
 		description:
-			'Create a new MultiMail account. Requires a solved proof-of-work challenge from request_challenge — the agent must solve the challenge itself (see request_challenge description for algorithm). After calling this tool, the human operator receives a confirmation email with an activation code. Call activate_account with that code to complete signup and receive an API key. The response is always {status: "confirmation_sent"} for privacy — it does not confirm whether the account was actually created or the email already exists. If no activation code arrives within 10 minutes, the email may already have an account (try resend_confirmation or ask the human operator). Slug conflicts return an explicit 409 with suggestions. Other explicit errors (400/429) may come from email validation failures, disposable domain blocking, rate limits, or invalid/expired PoW challenges. Optional DID onboarding: pass agent_did + did_challenge_id + did_signature (all three together, from request_did_challenge) to bind a verifiable Ed25519 agent identity to the account at activation. ML-DSA-65 (PQC) and P-384 did:key verification is implemented server-side but pending API gate activation; the API accepts only Ed25519 did:keys today.',
+			'Create a new MultiMail account. Requires a solved proof-of-work challenge from request_challenge — the agent must solve the challenge itself (see request_challenge description for algorithm). After calling this tool, the human operator receives a confirmation email with an activation code. Call activate_account with that code to complete signup and receive an API key. The response is always {status: "confirmation_sent"} for privacy — it does not confirm whether the account was actually created or the email already exists. If no activation code arrives within 10 minutes, the email may already have an account (try resend_confirmation or ask the human operator). Slug conflicts return an explicit 409 with suggestions. Other explicit errors (400/429) may come from email validation failures, disposable domain blocking, rate limits, or invalid/expired PoW challenges. Optional DID onboarding: pass agent_did + did_challenge_id + did_signature (all three together, from request_did_challenge) to bind a verifiable agent identity (Ed25519, P-384, or ML-DSA-65 did:key) to the account at activation.',
 		inputSchema: z.object({
 			operator_name: z
 				.string()
@@ -317,9 +318,10 @@ server.registerTool(
 				),
 			agent_did: z
 				.string()
+				.max(2678)
 				.optional()
 				.describe(
-					"Optional DID binding: your agent's Ed25519 did:key (ML-DSA-65 and P-384 pending API gate activation). Must be provided together with did_challenge_id and did_signature (see request_did_challenge).",
+					"Optional DID binding: your agent's Ed25519, P-384, or ML-DSA-65 did:key (up to 2678 chars). Must be provided together with did_challenge_id and did_signature (see request_did_challenge).",
 				),
 			did_challenge_id: z
 				.string()
@@ -329,9 +331,10 @@ server.registerTool(
 				),
 			did_signature: z
 				.string()
+				.max(4412)
 				.optional()
 				.describe(
-					"Base64url-encoded Ed25519 signature over the MM-DID-BIND:v1 payload (see request_did_challenge for the exact bytes)",
+					"Base64url-encoded signature (Ed25519, ECDSA P-384 r||s, or ML-DSA-65; up to 4412 chars) by the agent_did key over the MM-DID-BIND:v1 payload (see request_did_challenge for the exact bytes)",
 				),
 		}),
 	},
